@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Live Volunteer Counter · VolunteerConnect{% endblock %}
+{% block page_heading %}Live Volunteer Counter Wallboard{% endblock %}
+{% block page_subheading %}Real-time symposium occupancy &amp; seat availability{% endblock %}
+
+{% block content %}
+<section class="vc-hero-spotlight">
+  <div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+      <span class="vc-badge vc-badge-mint">LIVE EVENT TELEMETRY</span>
+      <span class="vc-mono" style="color:var(--text-secondary);font-size:12px;">{{ active_event.code|default:"SYMPOSIUM" }}</span>
+    </div>
+    <h2 style="font-family:var(--font-display);font-size:26px;margin:0;">{{ active_event.title|default:"College Symposium" }}</h2>
+    <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">
+      {{ active_event.venue }} · Auto-synced across all open browsers every 3s
+    </div>
+  </div>
+  <form method="get">
+    <select name="event" onchange="this.form.submit()" class="vc-input" style="width:auto;">
+      {% for ev in all_events %}
+      <option value="{{ ev.id }}" {% if active_event and ev.id == active_event.id %}selected{% endif %}>{{ ev.code }} · {{ ev.title|truncatechars:28 }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</section>
+
+<section class="vc-kpi-grid">
+  <div class="vc-kpi-card" style="--accent:var(--violet);">
+    <div class="vc-kpi-label">Registered</div>
+    <div class="vc-kpi-value" style="font-size:44px;" data-live-metric="registered">{{ totals.registered }}</div>
+    <div class="vc-kpi-meta">Active shift seats reserved</div>
+  </div>
+  <div class="vc-kpi-card" style="--accent:var(--mint);">
+    <div class="vc-kpi-label">Approved</div>
+    <div class="vc-kpi-value" style="font-size:44px;color:var(--mint);" data-live-metric="approved">{{ totals.approved }}</div>
+    <div class="vc-kpi-meta">Cleared for duty</div>
+  </div>
+  <div class="vc-kpi-card" style="--accent:var(--cyan);">
+    <div class="vc-kpi-label">Checked In</div>
+    <div class="vc-kpi-value" style="font-size:44px;color:var(--cyan);" data-live-metric="checked_in">{{ totals.checked_in }}</div>
+    <div class="vc-kpi-meta">On-site at venue</div>
+  </div>
+  <div class="vc-kpi-card" style="--accent:var(--amber);">
+    <div class="vc-kpi-label">Open Seats</div>
+    <div class="vc-kpi-value" style="font-size:44px;color:var(--amber);" data-live-metric="open_seats">{{ totals.open_seats }}</div>
+    <div class="vc-kpi-meta">Immediate vacancies</div>
+  </div>
+</section>
+
+<div class="vc-grid-2">
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <h2 class="vc-card-title">Volunteer Shift Availability by Zone</h2>
+      <span class="vc-badge vc-badge-mint">Live Counts</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      {% for z in zone_metrics %}
+      <div class="vc-zone-tile">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>{{ z.name }}</strong>
+          <span class="vc-mono" data-zone-count="{{ z.id }}" style="font-size:16px;font-weight:700;color:{{ z.accent_color }};">{{ z.registered }}/{{ z.capacity }}</span>
+        </div>
+        <div class="vc-progress-track">
+          <div class="vc-progress-fill" data-zone-bar="{{ z.id }}" style="width:{{ z.pct }}%;background:{{ z.accent_color }};"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);">
+          <span>Approved: {{ z.approved }} · Checked In: {{ z.checked_in }}</span>
+          <span data-zone-open="{{ z.id }}">{% if z.over_capacity %}OVER CAPACITY{% else %}{{ z.open_seats }} open{% endif %}</span>
+        </div>
+      </div>
+      {% empty %}
+      <div class="vc-empty">No zones configured yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <h2 class="vc-card-title">Checked-In On-Site Roster</h2>
+      <span class="vc-badge vc-badge-cyan">Verified Attendance</span>
+    </div>
+    {% if checked_in_roster %}
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for att in checked_in_roster %}
+      <div class="vc-zone-tile" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <strong>{{ att.signup.volunteer.user.full_display_name }}</strong>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ att.signup.shift.zone.name }} · {{ att.signup.shift.code }}</div>
+        </div>
+        <span class="vc-badge {% if att.status == 'COMPLETED' %}vc-badge-violet{% else %}vc-badge-mint{% endif %}">
+          {{ att.get_status_display }}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="vc-empty">No volunteers checked in yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

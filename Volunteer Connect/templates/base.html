@@ -1,0 +1,160 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>{% block title %}{{ PROJECT_TITLE }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/command_center.css' %}" />
+</head>
+<body>
+  <div class="vc-shell">
+    <aside id="vc-sidebar" class="vc-sidebar">
+      <div class="vc-brand">
+        <div class="vc-brand-mark">VC</div>
+        <div>
+          <div class="vc-brand-title">VolunteerConnect</div>
+          <div class="vc-brand-sub">Live Shift Planner</div>
+        </div>
+      </div>
+
+      {% if request.user.is_authenticated %}
+      <div class="vc-identity-card">
+        <div class="vc-identity-row">
+          <div class="vc-avatar" style="background: {{ request.user.avatar_color|default:'#10E09A' }};">
+            {{ request.user.initials }}
+          </div>
+          <div style="min-width:0;">
+            <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              {{ request.user.full_display_name }}
+            </div>
+            <div style="font-size:11px;color:#cbd5e1;">
+              {{ request.user.display_title|default:request.user.get_role_display }}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px;">
+          <span class="vc-badge {% if request.user.is_admin_role %}vc-badge-violet{% elif request.user.is_organizer_or_above %}vc-badge-cyan{% elif request.user.role == 'ZONE_LEAD' %}vc-badge-amber{% else %}vc-badge-mint{% endif %}">
+            {{ request.user.get_role_display }}
+          </span>
+          <form method="post" action="{% url 'accounts:logout' %}" style="margin:0;">
+            {% csrf_token %}
+            <button type="submit" class="vc-btn vc-btn-sm">Sign Out</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+      <nav class="vc-nav">
+        <div class="vc-nav-label">Operations Room</div>
+        <a href="{% url 'events:dashboard' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+          <span>Command Dashboard</span>
+          <span class="vc-mono" style="font-size:11px;opacity:0.7;">LIVE</span>
+        </a>
+        <a href="{% url 'shifts:counter' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'counter' %}active{% endif %}">
+          <span>Live Volunteer Counter</span>
+          <span class="vc-mono" style="font-size:11px;color:var(--mint);">●</span>
+        </a>
+        <a href="{% url 'shifts:planner' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'planner' %}active{% endif %}">
+          <span>Shift Planner</span>
+        </a>
+
+        <div class="vc-nav-label">Symposium Setup</div>
+        <a href="{% url 'events:event_list' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'event_list' %}active{% endif %}">
+          <span>Events &amp; Zones</span>
+        </a>
+        {% if is_coordinator %}
+        <a href="{% url 'shifts:approvals' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'approvals' %}active{% endif %}">
+          <span>Approvals &amp; Check-In</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'accounts:roster' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'roster' %}active{% endif %}">
+          <span>Volunteer Roster</span>
+        </a>
+
+        <div class="vc-nav-label">Telemetry &amp; Governance</div>
+        <a href="{% url 'events:announcements' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'announcements' %}active{% endif %}">
+          <span>Announcements</span>
+        </a>
+        <a href="{% url 'events:audit_log' %}" class="vc-nav-link {% if request.resolver_match.url_name == 'audit_log' %}active{% endif %}">
+          <span>Audit History</span>
+        </a>
+      </nav>
+
+      <div class="vc-sidebar-footer">
+        <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;">
+          <span>Project</span>
+          <span style="color:var(--text-secondary);">SRS 10 · Django</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;">
+          <span>Lead Admin</span>
+          <span style="color:var(--mint);font-weight:600;">Arun</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="vc-main">
+      <header class="vc-topbar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button type="button" id="vc-mobile-toggle" class="vc-btn vc-btn-sm vc-mobile-toggle">Menu</button>
+          <div>
+            <h1 class="vc-topbar-title">{% block page_heading %}VolunteerConnect - Live Shift Planner{% endblock %}</h1>
+            <div class="vc-topbar-sub">{% block page_subheading %}College Symposium Volunteer Command Center{% endblock %}</div>
+          </div>
+        </div>
+
+        {% if request.user.is_authenticated %}
+        <div class="vc-telemetry-bar">
+          <div id="vc-sync-pill" class="vc-sync-pill">
+            <span class="vc-pulse-dot"></span>
+            <span id="vc-sync-status-text">LIVE SYNC</span>
+            <span>·</span>
+            <span id="vc-last-updated">{{ server_now|default:"--" }}</span>
+          </div>
+          <button type="button" id="vc-toggle-offline-btn" class="vc-btn vc-btn-sm" title="Demonstrate disconnected/stale detection">
+            Simulate Offline
+          </button>
+        </div>
+        {% endif %}
+      </header>
+
+      <div id="vc-stale-banner" class="vc-stale-banner" role="alert">
+        <div>
+          <strong>Connection Stale / Disconnected:</strong>
+          <span id="vc-stale-reason">Live telemetry paused. Displayed volunteer counts may be outdated.</span>
+        </div>
+        <button type="button" id="vc-retry-sync-btn" class="vc-btn vc-btn-sm vc-btn-coral">Reconnect</button>
+      </div>
+
+      <main class="vc-content">
+        {% if messages %}
+        <div class="vc-toast-stack">
+          {% for message in messages %}
+          <div class="vc-toast {{ message.tags|default:'info' }}">
+            <span>{{ message }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script>
+    window.VC_LIVE_CONFIG = {
+      enabled: {{ request.user.is_authenticated|yesno:"true,false" }},
+      pollUrl: "{% url 'shifts:api_live_snapshot' %}",
+      pollIntervalMs: {{ LIVE_POLL_INTERVAL_MS|default:3000 }},
+      staleThresholdMs: {{ STALE_THRESHOLD_MS|default:10000 }}
+    };
+  </script>
+  <script src="{% static 'js/live_sync.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

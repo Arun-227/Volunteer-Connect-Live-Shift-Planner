@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}403 Permission Denied · VolunteerConnect{% endblock %}
+{% block page_heading %}Access Restricted (403){% endblock %}
+{% block page_subheading %}Role-Based Authorization Guard{% endblock %}
+
+{% block content %}
+<div class="vc-card" style="max-width:620px;margin:32px auto;border-color:rgba(255,107,74,0.45);">
+  <span class="vc-badge vc-badge-coral">HTTP 403 · Permission Denied</span>
+  <h2 style="font-family:var(--font-display);margin:14px 0 8px;">Unauthorized Action Blocked</h2>
+  <p style="color:var(--text-secondary);margin-bottom:20px;">
+    {{ reason|default:"Your current role does not have permission to access this resource or perform this state transition. This attempt has been logged in the Audit History." }}
+  </p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{% url 'events:dashboard' %}" class="vc-btn vc-btn-mint">Return to Dashboard</a>
+    <a href="{% url 'shifts:planner' %}" class="vc-btn">Open Shift Planner</a>
+  </div>
+</div>
+{% endblock %}

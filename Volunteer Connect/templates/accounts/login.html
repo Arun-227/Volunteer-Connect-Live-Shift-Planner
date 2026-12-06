@@ -1,0 +1,144 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In · VolunteerConnect - Live Shift Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/command_center.css' %}" />
+  <style>
+    .login-wrap {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr;
+      gap: 28px;
+      padding: 32px;
+      max-width: 1260px;
+      margin: 0 auto;
+      align-items: center;
+    }
+    .persona-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .persona-btn {
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: #0d1424;
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s ease;
+    }
+    .persona-btn:hover {
+      border-color: var(--mint);
+      background: #141f36;
+      transform: translateY(-1px);
+    }
+    .persona-btn.lead-admin {
+      grid-column: 1 / -1;
+      background: linear-gradient(120deg, rgba(139, 92, 246, 0.22), rgba(16, 224, 154, 0.12));
+      border-color: rgba(139, 92, 246, 0.45);
+    }
+    @media (max-width: 960px) {
+      .login-wrap { grid-template-columns: 1fr; padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <section class="vc-card" style="padding:28px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+        <div class="vc-brand-mark">VC</div>
+        <div>
+          <div style="font-family:var(--font-display);font-size:20px;font-weight:700;">VolunteerConnect - Live Shift Planner</div>
+          <div style="font-size:12px;color:var(--text-secondary);">College Symposium Operations &amp; Live Volunteer Counter</div>
+        </div>
+      </div>
+
+      {% if messages %}
+      <div class="vc-toast-stack" style="margin-bottom:16px;">
+        {% for message in messages %}
+        <div class="vc-toast {{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'accounts:login' %}" id="vc-login-form" style="display:flex;flex-direction:column;gap:14px;">
+        {% csrf_token %}
+        {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}" />{% endif %}
+
+        <div>
+          <label for="id_username" style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:6px;font-weight:600;">Username</label>
+          {{ form.username }}
+        </div>
+        <div>
+          <label for="id_password" style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:6px;font-weight:600;">Password</label>
+          {{ form.password }}
+        </div>
+
+        <button type="submit" class="vc-btn vc-btn-mint" style="padding:11px 16px;font-size:14px;margin-top:4px;">
+          Enter Command Center
+        </button>
+      </form>
+
+      <div style="margin-top:18px;padding:12px 14px;border-radius:12px;background:#0a101d;border:1px solid var(--border-subtle);font-size:12px;color:var(--text-secondary);">
+        <strong style="color:var(--mint);">Two-Browser Demo Ready:</strong>
+        Open two browser windows (e.g., <strong>Arun / Ravi</strong> in normal window, <strong>Rekha / Raju</strong> in incognito) to verify real-time seat updates and concurrency locks.
+      </div>
+    </section>
+
+    <section class="vc-card" style="padding:26px;">
+      <div class="vc-card-header" style="margin-bottom:12px;">
+        <div>
+          <h2 class="vc-card-title">Campus Roster · Quick Persona Sign-In</h2>
+          <div style="font-size:12px;color:var(--text-secondary);">Click any role to auto-fill credentials (<span class="vc-mono">campus2026</span>) and authenticate via Django</div>
+        </div>
+        <span class="vc-badge vc-badge-violet">4 Roles</span>
+      </div>
+
+      <div class="persona-grid">
+        {% for acc in demo_accounts %}
+        <button
+          type="button"
+          class="persona-btn {% if acc.is_admin_role %}lead-admin{% endif %}"
+          data-fill-user="{{ acc.username }}"
+          data-fill-pass="campus2026"
+        >
+          <div class="vc-avatar" style="background:{{ acc.avatar_color }};">{{ acc.initials }}</div>
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <strong style="font-size:13.5px;">{{ acc.full_display_name }}</strong>
+              <span class="vc-badge {% if acc.is_admin_role %}vc-badge-violet{% elif acc.role == 'ORGANIZER' %}vc-badge-cyan{% elif acc.role == 'ZONE_LEAD' %}vc-badge-amber{% else %}vc-badge-mint{% endif %}">
+                {{ acc.get_role_display }}
+              </span>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              @{{ acc.username }} · {{ acc.display_title|default:acc.get_role_display }}
+            </div>
+          </div>
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <script>
+    document.querySelectorAll("[data-fill-user]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("id_username").value = btn.dataset.fillUser;
+        document.getElementById("id_password").value = btn.dataset.fillPass;
+        document.getElementById("vc-login-form").submit();
+      });
+    });
+  </script>
+</body>
+</html>

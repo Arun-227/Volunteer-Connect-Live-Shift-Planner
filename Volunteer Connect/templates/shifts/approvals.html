@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Approvals &amp; Check-In · VolunteerConnect{% endblock %}
+{% block page_heading %}Approvals &amp; Attendance Check-In Desk{% endblock %}
+{% block page_subheading %}Coordinator-only control desk for duty approvals and on-site volunteer check-in{% endblock %}
+
+{% block content %}
+<section class="vc-card">
+  <div class="vc-card-header">
+    <div>
+      <h2 class="vc-card-title">Filter Queue</h2>
+      <div style="font-size:12px;color:var(--text-secondary);">Zone Leads see their assigned zone; Arun &amp; Organizers see all zones</div>
+    </div>
+    <form method="get" class="vc-filter-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="Student, roll no, shift..." class="vc-input" />
+      <select name="zone" class="vc-input">
+        <option value="">All Zones</option>
+        {% for z in zones %}
+        <option value="{{ z.id }}" {% if selected_zone == z.id|stringformat:"s" %}selected{% endif %}>{{ z.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Filter</button>
+    </form>
+  </div>
+</section>
+
+<div class="vc-grid-equal">
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <h2 class="vc-card-title">Pending Approvals ({{ pending_signups.count }})</h2>
+      <span class="vc-badge vc-badge-amber">Awaiting Review</span>
+    </div>
+    {% if pending_signups %}
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for sg in pending_signups %}
+      <div class="vc-zone-tile">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div>
+            <strong>{{ sg.volunteer.user.full_display_name }}</strong>
+            <span class="vc-mono" style="font-size:11px;color:var(--text-muted);margin-left:6px;">{{ sg.volunteer.roll_number }} · {{ sg.volunteer.department }}</span>
+            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">
+              {{ sg.shift.code }} · {{ sg.shift.title }} ({{ sg.shift.zone.name }})
+            </div>
+            <div class="vc-mono" style="font-size:11.5px;color:var(--cyan);margin-top:2px;">
+              {{ sg.shift.shift_date|date:"d M" }} · {{ sg.shift.start_time|time:"H:i" }}–{{ sg.shift.end_time|time:"H:i" }}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <form method="post" action="{% url 'shifts:review_signup' sg.id %}" data-idempotent="true">
+              {% csrf_token %}
+              <input type="hidden" name="idempotency_key" value="" />
+              <input type="hidden" name="decision" value="APPROVE" />
+              <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+              <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Approve</button>
+            </form>
+            <form method="post" action="{% url 'shifts:review_signup' sg.id %}" data-idempotent="true">
+              {% csrf_token %}
+              <input type="hidden" name="idempotency_key" value="" />
+              <input type="hidden" name="decision" value="REJECT" />
+              <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+              <button type="submit" class="vc-btn vc-btn-coral vc-btn-sm">Reject</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="vc-empty">No pending signup requests in your scope.</div>
+    {% endif %}
+  </section>
+
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <h2 class="vc-card-title">Approved Roster · Live Check-In ({{ approved_signups.count }})</h2>
+      <span class="vc-badge vc-badge-cyan">Attendance</span>
+    </div>
+    {% if approved_signups %}
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      {% for sg in approved_signups %}
+      <div class="vc-zone-tile">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong>{{ sg.volunteer.user.full_display_name }}</strong>
+            <span class="vc-badge {% if sg.attendance.status == 'CHECKED_IN' %}vc-badge-mint{% elif sg.attendance.status == 'COMPLETED' %}vc-badge-violet{% elif sg.attendance.status == 'ABSENT' %}vc-badge-coral{% else %}vc-badge-slate{% endif %}" style="margin-left:6px;">
+              {{ sg.attendance.get_status_display|default:"Not Checked In" }}
+            </span>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">
+              {{ sg.shift.code }} · {{ sg.shift.zone.name }} · {{ sg.shift.start_time|time:"H:i" }}–{{ sg.shift.end_time|time:"H:i" }}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <form method="post" action="{% url 'shifts:mark_attendance' sg.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="attendance_status" value="CHECKED_IN" />
+              <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+              <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Check In</button>
+            </form>
+            <form method="post" action="{% url 'shifts:mark_attendance' sg.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="attendance_status" value="COMPLETED" />
+              <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+              <button type="submit" class="vc-btn vc-btn-violet vc-btn-sm">Complete</button>
+            </form>
+            <form method="post" action="{% url 'shifts:mark_attendance' sg.id %}">
+              {% csrf_token %}
+              <input type="hidden" name="attendance_status" value="ABSENT" />
+              <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+              <button type="submit" class="vc-btn vc-btn-coral vc-btn-sm">Absent</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="vc-empty">No approved volunteers in this filter.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

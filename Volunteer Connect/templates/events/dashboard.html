@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Command Dashboard · VolunteerConnect{% endblock %}
+{% block page_heading %}Campus Operations Command Center{% endblock %}
+{% block page_subheading %}Real-time symposium volunteer readiness, seat telemetry, and audit pulse{% endblock %}
+
+{% block content %}
+{% if active_event %}
+<section class="vc-hero-spotlight">
+  <div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <span class="vc-badge vc-badge-mint">{{ active_event.get_status_display }}</span>
+      <span class="vc-badge vc-badge-violet">{{ active_event.get_category_display }}</span>
+      <span class="vc-mono" style="font-size:12px;color:var(--text-secondary);">{{ active_event.code }}</span>
+    </div>
+    <h2 style="font-family:var(--font-display);font-size:24px;margin:0 0 4px;">{{ active_event.title }}</h2>
+    <div style="color:var(--text-secondary);font-size:13px;">
+      {{ active_event.venue }} · {{ active_event.event_date|date:"D, d M Y" }} ·
+      <span class="vc-mono">{{ active_event.start_time|time:"H:i" }}–{{ active_event.end_time|time:"H:i" }}</span>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <form method="get" style="display:flex;gap:8px;align-items:center;">
+      <select name="event" onchange="this.form.submit()" class="vc-input" style="width:auto;">
+        {% for ev in all_events %}
+        <option value="{{ ev.id }}" {% if ev.id == active_event.id %}selected{% endif %}>{{ ev.code }} · {{ ev.title|truncatechars:28 }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <a href="{% url 'shifts:planner' %}?event={{ active_event.id }}" class="vc-btn vc-btn-mint">Open Shift Planner</a>
+    <a href="{% url 'shifts:counter' %}?event={{ active_event.id }}" class="vc-btn vc-btn-violet">Wallboard Counter</a>
+  </div>
+</section>
+{% endif %}
+
+{% if over_capacity_shifts %}
+<section class="vc-card" style="border-color:rgba(255,107,74,0.6);background:rgba(255,107,74,0.10);">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div>
+      <span class="vc-badge vc-badge-coral">Capacity Remediation Alert</span>
+      <strong style="margin-left:8px;">{{ over_capacity_shifts|length }} shift(s) exceed reduced capacity:</strong>
+      {% for sh in over_capacity_shifts %}
+        <span class="vc-mono" style="margin-left:6px;">{{ sh.code }} ({{ sh.active_count }}/{{ sh.capacity }})</span>
+      {% endfor %}
+      <div style="font-size:12px;color:#ffd4cb;margin-top:4px;">
+        New registrations are safely blocked while existing assignments and audit logs remain preserved for coordinator reassignment.
+      </div>
+    </div>
+    <a href="{% url 'shifts:planner' %}" class="vc-btn vc-btn-coral btn-sm">Review in Planner</a>
+  </div>
+</section>
+{% endif %}
+
+<section class="vc-kpi-grid">
+  <div class="vc-kpi-card" style="--accent:var(--violet);">
+    <div class="vc-kpi-label">Registered</div>
+    <div class="vc-kpi-value" data-live-metric="registered">{{ totals.registered }}</div>
+    <div class="vc-kpi-meta">Total active signups (of {{ totals.total_capacity }} seats)</div>
+  </div>
+  <div class="vc-kpi-card" style="--accent:var(--mint);">
+    <div class="vc-kpi-label">Approved</div>
+    <div class="vc-kpi-value" style="color:var(--mint);" data-live-metric="approved">{{ totals.approved }}</div>
+    <div class="vc-kpi-meta"><span data-live-metric="pending">{{ totals.pending }}</span> pending review</div>
+  </div>
+  <div class="vc-kpi-card" style="--accent:var(--cyan);">
+    <div class="vc-kpi-label">Checked In</div>
+    <div class="vc-kpi-value" style="color:var(--cyan);" data-live-metric="checked_in">{{ totals.checked_in }}</div>
+    <div class="vc-kpi-meta">Active on-duty symposium volunteers</div>
+  </div>
+  <div class="vc-kpi-card" style="--accent:var(--coral);">
+    <div class="vc-kpi-label">Open Seats</div>
+    <div class="vc-kpi-value" style="color:var(--amber);" data-live-metric="open_seats">{{ totals.open_seats }}</div>
+    <div class="vc-kpi-meta">Remaining vacancies across zones</div>
+  </div>
+</section>
+
+<section class="vc-card">
+  <div class="vc-card-header">
+    <div>
+      <h2 class="vc-card-title">Live Zone Occupancy Matrix</h2>
+      <div style="font-size:12px;color:var(--text-secondary);">Real-time headcount per symposium zone</div>
+    </div>
+    <a href="{% url 'shifts:counter' %}" class="vc-btn vc-btn-sm">Full Wallboard</a>
+  </div>
+  {% if zone_metrics %}
+  <div class="vc-zone-grid">
+    {% for z in zone_metrics %}
+    <div class="vc-zone-tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong style="font-size:14px;">{{ z.name }}</strong>
+        <span class="vc-mono" data-zone-count="{{ z.id }}" style="font-weight:700;color:{{ z.accent_color }};">{{ z.registered }}/{{ z.capacity }}</span>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">Lead: {{ z.lead_name }}</div>
+      <div class="vc-progress-track">
+        <div class="vc-progress-fill" data-zone-bar="{{ z.id }}" style="width:{{ z.pct }}%;background:{{ z.accent_color }};"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
+        <span>{{ z.checked_in }} checked in</span>
+        <span data-zone-open="{{ z.id }}" style="color:{% if z.over_capacity %}var(--coral){% elif z.open_seats == 0 %}var(--amber){% else %}var(--mint){% endif %};">
+          {% if z.over_capacity %}Over capacity{% else %}{{ z.open_seats }} open{% endif %}
+        </span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="vc-empty">No zones configured for this event yet.</div>
+  {% endif %}
+</section>
+
+<div class="vc-grid-2">
+  <section class="vc-card">
+    <div class="vc-card-header">
+      {% if is_coordinator %}
+      <div>
+        <h2 class="vc-card-title">Pending Volunteer Approvals</h2>
+        <div style="font-size:12px;color:var(--text-secondary);">Approve or release seats cleanly</div>
+      </div>
+      <a href="{% url 'shifts:approvals' %}" class="vc-btn vc-btn-sm">Open Full Desk</a>
+      {% else %}
+      <div>
+        <h2 class="vc-card-title">My Shift Schedule</h2>
+        <div style="font-size:12px;color:var(--text-secondary);">Your active and pending duties</div>
+      </div>
+      <a href="{% url 'shifts:planner' %}" class="vc-btn vc-btn-sm vc-btn-mint">Browse Open Shifts</a>
+      {% endif %}
+    </div>
+
+    {% if is_coordinator %}
+      {% if pending_signups %}
+      <div class="vc-table-wrap">
+        <table class="vc-table">
+          <thead>
+            <tr>
+              <th>Volunteer</th>
+              <th>Shift</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sg in pending_signups %}
+            <tr>
+              <td>
+                <strong>{{ sg.volunteer.user.full_display_name }}</strong>
+                <div class="vc-mono" style="font-size:11px;color:var(--text-muted);">{{ sg.volunteer.roll_number }} · {{ sg.volunteer.department }}</div>
+              </td>
+              <td>
+                <div class="vc-mono" style="font-size:12px;">{{ sg.shift.code }} · {{ sg.shift.zone.name }}</div>
+                <div style="font-size:11.5px;color:var(--text-secondary);">{{ sg.shift.start_time|time:"H:i" }}–{{ sg.shift.end_time|time:"H:i" }}</div>
+              </td>
+              <td>
+                <div style="display:flex;gap:6px;">
+                  <form method="post" action="{% url 'shifts:review_signup' sg.id %}" data-idempotent="true">
+                    {% csrf_token %}
+                    <input type="hidden" name="idempotency_key" value="" />
+                    <input type="hidden" name="decision" value="APPROVE" />
+                    <input type="hidden" name="next" value="{% url 'events:dashboard' %}" />
+                    <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Approve</button>
+                  </form>
+                  <form method="post" action="{% url 'shifts:review_signup' sg.id %}" data-idempotent="true">
+                    {% csrf_token %}
+                    <input type="hidden" name="idempotency_key" value="" />
+                    <input type="hidden" name="decision" value="REJECT" />
+                    <input type="hidden" name="next" value="{% url 'events:dashboard' %}" />
+                    <button type="submit" class="vc-btn vc-btn-coral vc-btn-sm">Decline</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="vc-empty">All pending volunteer requests are cleared.</div>
+      {% endif %}
+    {% else %}
+      {% if my_signups %}
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        {% for sg in my_signups %}
+        <div class="vc-zone-tile" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="vc-mono" style="font-size:12px;color:var(--cyan);">{{ sg.shift.code }}</span>
+              <strong>{{ sg.shift.title }}</strong>
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+              {{ sg.shift.zone.name }} · {{ sg.shift.shift_date|date:"d M" }} · {{ sg.shift.start_time|time:"H:i" }}–{{ sg.shift.end_time|time:"H:i" }}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="vc-badge {% if sg.status == 'APPROVED' %}vc-badge-mint{% elif sg.status == 'PENDING' %}vc-badge-amber{% else %}vc-badge-coral{% endif %}">
+              {{ sg.get_status_display }}
+            </span>
+            {% if sg.status == 'PENDING' or sg.status == 'APPROVED' %}
+            <form method="post" action="{% url 'shifts:withdraw_signup' sg.id %}" data-idempotent="true">
+              {% csrf_token %}
+              <input type="hidden" name="idempotency_key" value="" />
+              <input type="hidden" name="next" value="{% url 'events:dashboard' %}" />
+              <button type="submit" class="vc-btn vc-btn-coral vc-btn-sm">Withdraw</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="vc-empty">You have not registered for any symposium shifts yet. Visit the Shift Planner to claim a seat.</div>
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <div>
+        <h2 class="vc-card-title">Live Announcements &amp; Audit Pulse</h2>
+        <div style="font-size:12px;color:var(--text-secondary);">Auto-refreshes every 3 seconds</div>
+      </div>
+      <a href="{% url 'events:audit_log' %}" class="vc-btn vc-btn-sm">Full Audit Log</a>
+    </div>
+
+    {% if announcements %}
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+      {% for ann in announcements|slice:":3" %}
+      <div style="padding:10px 12px;border-radius:10px;background:var(--bg-panel-alt);border-left:3px solid {% if ann.priority == 'URGENT' %}var(--coral){% elif ann.priority == 'SCHEDULE_CHANGE' %}var(--amber){% else %}var(--mint){% endif %};">
+        <div style="display:flex;justify-content:space-between;gap:8px;">
+          <strong style="font-size:13px;">{{ ann.title }}</strong>
+          <span class="vc-badge {% if ann.priority == 'URGENT' %}vc-badge-coral{% elif ann.priority == 'SCHEDULE_CHANGE' %}vc-badge-amber{% else %}vc-badge-cyan{% endif %}">{{ ann.get_priority_display }}</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">{{ ann.message|truncatechars:120 }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div id="vc-live-audit-feed">
+      {% for log in recent_audit %}
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid rgba(148,163,184,0.09);">
+        <div>
+          <div style="font-weight:600;font-size:12.5px;">{{ log.action }} · <span class="vc-mono">{{ log.target_id }}</span></div>
+          <div style="font-size:11.5px;color:#94a3b8;">{{ log.actor_name }} ({{ log.actor_role }}) — {{ log.reason }}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <span class="vc-badge {% if log.result == 'ACCEPTED' %}vc-badge-mint{% else %}vc-badge-coral{% endif %}">{{ log.result }}</span>
+          <div class="vc-mono" style="font-size:11px;color:#64748b;margin-top:3px;">{{ log.created_at|time:"H:i:s" }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="vc-empty">No audit activity recorded yet.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

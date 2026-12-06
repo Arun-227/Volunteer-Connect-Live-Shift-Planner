@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Audit History · VolunteerConnect{% endblock %}
+{% block page_heading %}Immutable Audit History{% endblock %}
+{% block page_subheading %}Every accepted &amp; rejected action, actor, old/new state, and timestamp (FR-07){% endblock %}
+
+{% block content %}
+<section class="vc-card">
+  <div class="vc-card-header">
+    <div>
+      <h2 class="vc-card-title">State Transition Ledger</h2>
+      <div style="font-size:12px;color:var(--text-secondary);">
+        {% if is_coordinator %}Showing all system events{% else %}Showing your personal action history{% endif %}
+      </div>
+    </div>
+    <form method="get" class="vc-filter-bar">
+      <input type="text" name="q" value="{{ q }}" placeholder="Actor, target, reason..." class="vc-input" />
+      <select name="result" class="vc-input">
+        <option value="">All Results</option>
+        {% for val, label in result_choices %}
+        <option value="{{ val }}" {% if result_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select name="target_type" class="vc-input">
+        <option value="">All Entities</option>
+        {% for t in target_choices %}
+        <option value="{{ t }}" {% if target_filter == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Filter</button>
+      {% if q or result_filter or target_filter %}
+      <a href="{% url 'events:audit_log' %}" class="vc-btn vc-btn-sm">Reset</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if logs %}
+  <div class="vc-table-wrap">
+    <table class="vc-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Action</th>
+          <th>Actor</th>
+          <th>Target</th>
+          <th>Old &rarr; New State</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="vc-mono" style="white-space:nowrap;font-size:12px;">{{ log.created_at|date:"d M H:i:s" }}</td>
+          <td>
+            <strong>{{ log.action }}</strong>
+            {% if log.reason %}<div style="font-size:11.5px;color:var(--text-secondary);">{{ log.reason }}</div>{% endif %}
+          </td>
+          <td>
+            {{ log.actor_name }}
+            <div><span class="vc-badge vc-badge-slate">{{ log.actor_role }}</span></div>
+          </td>
+          <td class="vc-mono">{{ log.target_type }}:{{ log.target_id }}</td>
+          <td class="vc-mono" style="font-size:11px;color:var(--text-secondary);max-width:290px;word-break:break-word;">
+            {% if log.old_state %}<div>Old: {{ log.old_state }}</div>{% endif %}
+            {% if log.new_state %}<div style="color:#cbd5e1;">New: {{ log.new_state }}</div>{% endif %}
+          </td>
+          <td>
+            <span class="vc-badge {% if log.result == 'ACCEPTED' %}vc-badge-mint{% else %}vc-badge-coral{% endif %}">
+              {{ log.result }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="vc-empty">No audit log entries match the selected filters.</div>
+  {% endif %}
+</section>
+{% endblock %}

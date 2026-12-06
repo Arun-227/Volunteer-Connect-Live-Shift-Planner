@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Volunteer Roster · VolunteerConnect{% endblock %}
+{% block page_heading %}Campus Command &amp; Volunteer Roster{% endblock %}
+{% block page_subheading %}Role hierarchy led by Arun (Super Admin) and synthetic student volunteers{% endblock %}
+
+{% block content %}
+<section class="vc-card">
+  <div class="vc-card-header">
+    <div>
+      <h2 class="vc-card-title">Symposium Leadership &amp; Zone Coordinators</h2>
+      <div style="font-size:12px;color:var(--text-secondary);">Top-level command authority and zone leads</div>
+    </div>
+    <span class="vc-badge vc-badge-violet">{{ coordinators|length }} Staff Accounts</span>
+  </div>
+  <div class="vc-zone-grid">
+    {% for coord in coordinators %}
+    <div class="vc-zone-tile" style="{% if coord.is_admin_role %}border-color:rgba(139,92,246,0.55);background:linear-gradient(135deg,rgba(139,92,246,0.16),rgba(16,224,154,0.08));{% endif %}">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+        <div class="vc-avatar" style="background:{{ coord.avatar_color }};">{{ coord.initials }}</div>
+        <div>
+          <div style="font-weight:700;font-size:15px;">{{ coord.full_display_name }}</div>
+          <div class="vc-mono" style="font-size:11px;color:var(--text-secondary);">@{{ coord.username }}</div>
+        </div>
+      </div>
+      <span class="vc-badge {% if coord.is_admin_role %}vc-badge-violet{% elif coord.role == 'ORGANIZER' %}vc-badge-cyan{% else %}vc-badge-amber{% endif %}">
+        {{ coord.get_role_display }}
+      </span>
+      <div style="font-size:12px;color:var(--text-secondary);margin-top:8px;">
+        {{ coord.display_title }}
+      </div>
+      {% if coord.led_zones.all %}
+      <div style="font-size:11px;color:var(--mint);margin-top:6px;">
+        Leads: {% for z in coord.led_zones.all %}{{ z.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="{% if is_organizer %}vc-grid-2{% endif %}">
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <div>
+        <h2 class="vc-card-title">Student Volunteer Directory</h2>
+        <div style="font-size:12px;color:var(--text-secondary);">Privacy-safe campus data only (Roll No, Department, Year, Skill)</div>
+      </div>
+      <form method="get" class="vc-filter-bar">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search name, roll, skill..." class="vc-input" />
+        <select name="department" class="vc-input">
+          <option value="">All Depts</option>
+          {% for d in departments %}
+          <option value="{{ d }}" {% if selected_dept == d %}selected{% endif %}>{{ d }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Filter</button>
+        {% if q or selected_dept %}
+        <a href="{% url 'accounts:roster' %}" class="vc-btn vc-btn-sm">Reset</a>
+        {% endif %}
+      </form>
+    </div>
+
+    {% if volunteers %}
+    <div class="vc-table-wrap">
+      <table class="vc-table">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Student</th>
+            <th>Roll No</th>
+            <th>Dept / Yr</th>
+            <th>Skill Tag</th>
+            <th>Shifts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in volunteers %}
+          <tr>
+            <td class="vc-mono">{{ v.volunteer_code }}</td>
+            <td>
+              <strong>{{ v.user.full_display_name }}</strong>
+              <div class="vc-mono" style="font-size:11px;color:var(--text-muted);">@{{ v.user.username }}</div>
+            </td>
+            <td class="vc-mono">{{ v.roll_number }}</td>
+            <td>{{ v.department }} · Yr {{ v.year_of_study }}</td>
+            <td><span class="vc-badge vc-badge-slate">{{ v.skill_tag|default:"General" }}</span></td>
+            <td>
+              <span class="vc-badge vc-badge-mint">{{ v.approved_shifts_count }} Approved</span>
+              {% if v.pending_shifts_count %}
+              <span class="vc-badge vc-badge-amber">{{ v.pending_shifts_count }} Pending</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="vc-empty">No student volunteers match your search filter.</div>
+    {% endif %}
+  </section>
+
+  {% if is_organizer %}
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <h2 class="vc-card-title">Enroll Student Volunteer</h2>
+      <span class="vc-badge vc-badge-violet">Admin / Organizer</span>
+    </div>
+    <form method="post" style="display:flex;flex-direction:column;gap:12px;">
+      {% csrf_token %}
+      {% for field in create_form %}
+      <div>
+        <label style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px;font-weight:600;">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div style="color:var(--coral);font-size:11.5px;margin-top:3px;">{{ field.errors|join:", " }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="vc-btn vc-btn-mint" style="margin-top:4px;">Enroll Volunteer</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

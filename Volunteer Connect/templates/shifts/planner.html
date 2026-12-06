@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Live Shift Planner · VolunteerConnect{% endblock %}
+{% block page_heading %}Live Shift Planner &amp; Timeline{% endblock %}
+{% block page_subheading %}Conflict-checked duty slots, concurrency-safe registration, and live capacity controls{% endblock %}
+
+{% block content %}
+<section class="vc-card">
+  <div class="vc-card-header" style="margin-bottom:10px;">
+    <h2 class="vc-card-title">Filter Symposium Shifts</h2>
+    <span class="vc-mono" style="font-size:12px;color:var(--text-secondary);">Timeline Window: 07:00 – 20:00 IST</span>
+  </div>
+  <form method="get" class="vc-filter-bar">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search shift code, title, zone..." class="vc-input" style="min-width:220px;" />
+    <select name="event" class="vc-input">
+      <option value="">All Events</option>
+      {% for ev in events %}
+      <option value="{{ ev.id }}" {% if selected_event == ev.id|stringformat:"s" %}selected{% endif %}>{{ ev.code }} · {{ ev.title|truncatechars:24 }}</option>
+      {% endfor %}
+    </select>
+    <select name="zone" class="vc-input">
+      <option value="">All Zones</option>
+      {% for zn in zones %}
+      <option value="{{ zn.id }}" {% if selected_zone == zn.id|stringformat:"s" %}selected{% endif %}>{{ zn.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="vc-input">
+      <option value="">All Statuses</option>
+      {% for val, label in status_choices %}
+      <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Filter Shifts</button>
+    {% if q or selected_event or selected_zone or selected_status %}
+    <a href="{% url 'shifts:planner' %}" class="vc-btn vc-btn-sm">Reset</a>
+    {% endif %}
+  </form>
+</section>
+
+{% if shift_cards %}
+<section style="display:flex;flex-direction:column;gap:14px;">
+  {% for item in shift_cards %}
+  {% with sh=item.shift %}
+  <article class="vc-shift-card {% if item.over_by > 0 %}over-capacity{% endif %}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="vc-mono" style="color:var(--cyan);font-weight:700;">{{ sh.code }}</span>
+          <strong style="font-size:16px;">{{ sh.title }}</strong>
+          <span class="vc-badge vc-badge-slate" style="border-color:{{ sh.zone.accent_color }};">{{ sh.zone.name }}</span>
+          <span
+            data-shift-status="{{ sh.id }}"
+            class="vc-badge {% if sh.status == 'OPEN' %}vc-badge-mint{% elif sh.status == 'OVER_CAPACITY' %}vc-badge-coral{% elif sh.status == 'FULL' %}vc-badge-amber{% else %}vc-badge-slate{% endif %}"
+          >
+            {{ sh.get_status_display }}
+          </span>
+          {% if item.has_conflict %}
+          <span class="vc-badge vc-badge-coral">Clashes with {{ item.conflict_with.code }}</span>
+          {% endif %}
+        </div>
+        <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">
+          {{ sh.event.title }} · {{ sh.shift_date|date:"D, d M Y" }} ·
+          <span class="vc-mono">{{ sh.start_time|time:"H:i" }}–{{ sh.end_time|time:"H:i" }}</span>
+          · Zone Lead: {{ sh.zone.lead.full_display_name|default:"Unassigned" }}
+        </div>
+      </div>
+
+      <div style="text-align:right;">
+        <div class="vc-mono" style="font-size:20px;font-weight:700;" data-shift-seats="{{ sh.id }}">{{ item.active_count }}/{{ sh.capacity }}</div>
+        <div data-shift-open="{{ sh.id }}" style="font-size:12px;color:{% if item.over_by > 0 %}var(--coral){% elif item.open_seats == 0 %}var(--amber){% else %}var(--mint){% endif %};">
+          {% if item.over_by > 0 %}
+            OVER BY {{ item.over_by }} (Signups blocked)
+          {% else %}
+            {{ item.open_seats }} seats open
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="vc-timeline-track" title="Time Slot: {{ sh.start_time|time:'H:i' }} to {{ sh.end_time|time:'H:i' }}">
+      <div class="vc-timeline-bar" style="left:{{ item.left_pct }}%;width:{{ item.width_pct }}%;background:{{ sh.zone.accent_color }};">
+        {{ sh.start_time|time:"H:i" }}–{{ sh.end_time|time:"H:i" }}
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <span style="font-size:12px;color:var(--text-muted);">Assigned:</span>
+        {% for sg in item.active_signups %}
+        <span class="vc-badge {% if sg.status == 'APPROVED' %}vc-badge-mint{% else %}vc-badge-amber{% endif %}">
+          {{ sg.volunteer.user.full_display_name }} ({{ sg.get_status_display|slice:":4" }})
+        </span>
+        {% empty %}
+        <span style="font-size:12px;color:var(--text-muted);">No volunteers yet</span>
+        {% endfor %}
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        {% if request.user.volunteer_profile %}
+          {% if item.my_signup %}
+          <form method="post" action="{% url 'shifts:withdraw_signup' item.my_signup.id %}" data-idempotent="true">
+            {% csrf_token %}
+            <input type="hidden" name="idempotency_key" value="" />
+            <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+            <button type="submit" class="vc-btn vc-btn-coral vc-btn-sm">Withdraw ({{ item.my_signup.get_status_display }})</button>
+          </form>
+          {% else %}
+          <form method="post" action="{% url 'shifts:signup' sh.id %}" data-idempotent="true">
+            {% csrf_token %}
+            <input type="hidden" name="idempotency_key" value="" />
+            <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+            <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Register for Shift</button>
+          </form>
+          {% endif %}
+        {% endif %}
+
+        {% if item.can_manage %}
+        <form method="post" action="{% url 'shifts:signup' sh.id %}" data-idempotent="true" style="display:flex;gap:6px;align-items:center;">
+          {% csrf_token %}
+          <input type="hidden" name="idempotency_key" value="" />
+          <input type="hidden" name="auto_approve" value="1" />
+          <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+          <select name="volunteer_id" class="vc-input" style="width:auto;padding:5px 8px;font-size:12px;">
+            {% for vol in volunteers %}
+            <option value="{{ vol.id }}">{{ vol.user.full_display_name }} ({{ vol.department }})</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="vc-btn vc-btn-violet vc-btn-sm">Assign</button>
+        </form>
+
+        <form method="post" action="{% url 'shifts:update_capacity' sh.id %}" data-idempotent="true" style="display:flex;gap:6px;align-items:center;">
+          {% csrf_token %}
+          <input type="hidden" name="idempotency_key" value="" />
+          <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+          <input type="number" name="capacity" value="{{ sh.capacity }}" min="1" max="100" class="vc-input" style="width:68px;padding:5px 8px;font-size:12px;" title="Adjust capacity mid-session" />
+          <button type="submit" class="vc-btn vc-btn-sm">Set Cap</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endwith %}
+  {% endfor %}
+</section>
+{% else %}
+<div class="vc-empty">No shifts matched your search filters.</div>
+{% endif %}
+
+{% if is_coordinator %}
+<section class="vc-card">
+  <div class="vc-card-header">
+    <h2 class="vc-card-title">Publish New Volunteer Shift</h2>
+    <span class="vc-badge vc-badge-violet">Coordinator Control</span>
+  </div>
+  <form method="post" action="{% url 'shifts:create_shift' %}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;">
+    {% csrf_token %}
+    {% for field in shift_form %}
+    <div>
+      <label style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px;">{{ field.label }}</label>
+      {{ field }}
+    </div>
+    {% endfor %}
+    <div>
+      <button type="submit" class="vc-btn vc-btn-mint" style="width:100%;">Publish Shift</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

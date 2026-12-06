@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}404 Not Found · VolunteerConnect{% endblock %}
+{% block page_heading %}Record Not Found (404){% endblock %}
+
+{% block content %}
+<div class="vc-card" style="max-width:600px;margin:32px auto;">
+  <span class="vc-badge vc-badge-amber">HTTP 404</span>
+  <h2 style="font-family:var(--font-display);margin:14px 0 8px;">Page or Record Not Found</h2>
+  <p style="color:var(--text-secondary);">The requested symposium page or shift record could not be located.</p>
+  <a href="{% url 'events:dashboard' %}" class="vc-btn vc-btn-mint" style="margin-top:12px;">Back to Command Dashboard</a>
+</div>
+{% endblock %}

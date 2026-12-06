@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Announcements · VolunteerConnect{% endblock %}
+{% block page_heading %}Announcements &amp; Schedule Alerts{% endblock %}
+{% block page_subheading %}Real-time symposium duty updates and capacity notices{% endblock %}
+
+{% block content %}
+<div class="{% if is_coordinator %}vc-grid-2{% endif %}">
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <h2 class="vc-card-title">Broadcast Feed</h2>
+      <form method="get" class="vc-filter-bar">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search alerts..." class="vc-input" />
+        <select name="priority" class="vc-input">
+          <option value="">All Priorities</option>
+          {% for val, label in priority_choices %}
+          <option value="{{ val }}" {% if priority_filter == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="vc-btn vc-btn-mint vc-btn-sm">Filter</button>
+      </form>
+    </div>
+
+    {% if announcements %}
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      {% for ann in announcements %}
+      <div class="vc-zone-tile" style="border-left:4px solid {% if ann.priority == 'URGENT' %}var(--coral){% elif ann.priority == 'SCHEDULE_CHANGE' %}var(--amber){% else %}var(--mint){% endif %};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <span class="vc-mono" style="font-size:11.5px;color:var(--text-muted);">{{ ann.code }}</span>
+            <strong style="font-size:15px;margin-left:6px;">{{ ann.title }}</strong>
+          </div>
+          <span class="vc-badge {% if ann.priority == 'URGENT' %}vc-badge-coral{% elif ann.priority == 'SCHEDULE_CHANGE' %}vc-badge-amber{% else %}vc-badge-cyan{% endif %}">
+            {{ ann.get_priority_display }}
+          </span>
+        </div>
+        <p style="margin:8px 0;color:var(--text-secondary);">{{ ann.message }}</p>
+        <div style="font-size:11.5px;color:var(--text-muted);display:flex;justify-content:space-between;flex-wrap:wrap;">
+          <span>{{ ann.event.title }}{% if ann.zone %} · {{ ann.zone.name }}{% endif %}</span>
+          <span>Posted by {{ ann.posted_by.full_display_name }} · {{ ann.created_at|date:"d M, H:i" }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="vc-empty">No announcements match your filter.</div>
+    {% endif %}
+  </section>
+
+  {% if is_coordinator %}
+  <section class="vc-card">
+    <div class="vc-card-header">
+      <h2 class="vc-card-title">Broadcast Schedule Notice</h2>
+      <span class="vc-badge vc-badge-amber">Coordinators</span>
+    </div>
+    <form method="post" style="display:flex;flex-direction:column;gap:10px;">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px;">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div style="color:var(--coral);font-size:11.5px;">{{ field.errors|join:", " }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="vc-btn vc-btn-mint" style="margin-top:4px;">Send Announcement</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
