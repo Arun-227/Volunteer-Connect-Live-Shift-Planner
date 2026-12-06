@@ -21,9 +21,13 @@ SECRET_KEY = os.getenv(
 )
 
 ALLOWED_HOSTS = [
-    h.strip()
-    for h in os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
-    if h.strip()
+    "localhost",
+    "127.0.0.1",
+    "volunteer-connect-live-shift-planner.onrender.com",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://volunteer-connect-live-shift-planner.onrender.com",
 ]
 
 INSTALLED_APPS = [
