@@ -1,2 +1,5 @@
-Django>=5.1,<5.3
-python-dotenv>=1.0.0
+asgiref==3.13.0
+Django==5.2.20
+python-dotenv==1.2.4
+sqlparse==0.6.1
+tzdata==2026.6
